@@ -260,15 +260,39 @@ function preload(words) {
     return loading.get(url);
   }));
 }
+// 上方的小提示:0.3 秒内能出声就不显示,免得一闪一闪
+let bufferTimer = 0;
+function buffering(on) {
+  clearTimeout(bufferTimer);
+  $("buffer").hidden = true;
+  if (on) bufferTimer = setTimeout(() => note("声音下载中…", "busy"), 300);
+}
+function note(text, kind) {
+  $("buffer").textContent = text;
+  $("buffer").className = "buffer " + kind;
+  $("buffer").hidden = false;
+  // 放在顶栏下面;打地鼠那里是「再听一次」按钮,就盖在提示文字上
+  const bar = document.querySelector("#" + now + " .bar");
+  const tipBox = $("moleTip").getBoundingClientRect();
+  const top = now === "mole" ? tipBox.top + (tipBox.height - $("buffer").offsetHeight) / 2 : bar ? bar.getBoundingClientRect().bottom + 4 : 8;
+  $("buffer").style.top = Math.max(8, top) + "px";
+}
+function noSound() {
+  note("声音没出来，再点一下试试", "bad");
+  bufferTimer = setTimeout(() => buffering(false), 3000);
+}
 function playClip(url) {
   return new Promise((resolve) => {
     const a = new Audio(clips.get(url) || url);
     let ended = false;
-    const end = (ok) => { if (!ended) { ended = true; resolve(ok); } };
+    const end = (ok) => { if (!ended) { ended = true; buffering(false); resolve(ok); } };
+    const fail = () => { if (!ended) { end(false); noSound(); } };
+    buffering(true);
+    a.onplaying = () => { if (!ended) buffering(false); };
     stopPlay = () => { a.pause(); end(false); };
     a.onended = () => end(true);
-    a.onerror = () => end(false);
-    a.play().catch(() => end(false));
+    a.onerror = fail;
+    a.play().catch(fail);
   });
 }
 async function playAll(urls) {
@@ -315,6 +339,7 @@ function show(id) {
   now = id;
   document.body.dataset.now = id;
   stopSound();
+  buffering(false);
   clearTimeout(game.timer);
   stopRecord(true);
   if (id !== "read") closeMic();
@@ -468,6 +493,7 @@ function drawCard() {
   $("cardCount").textContent = "还剩 " + card.queue.length + " 个";
   drawCn();
   say(w);
+  preload(card.queue.slice(1, 4));
 }
 // 字卡翻面才出拼音、图和组词;单词卡翻面出中文
 function drawCn() {
@@ -532,6 +558,7 @@ function drawRead() {
   recButton("idle");
   tip("readTip", "先听，再点「开始跟读」");
   say(w);
+  preload(read.list.slice(read.i + 1, read.i + 4));
 }
 function dropTake() {
   if (read.url) URL.revokeObjectURL(read.url);
@@ -736,13 +763,22 @@ function startMole() {
 function showCount(text) {
   $("count").textContent = text;
   $("count").classList.toggle("go", text === "开始");
+  $("count").classList.toggle("wait", !text);
   $("count").hidden = true;
   void $("count").offsetWidth; // 重新触发动画
   $("count").hidden = false;
 }
+// 听音题要等录音下好再放地鼠,不然孩子还没听到就开始计时了;最多等 8 秒
+async function waitSound(w) {
+  const v = visit;
+  if (!hearing() || (w.ask || w.clips).every((url) => clips.has(url))) return;
+  buffering(true);
+  await Promise.race([preload([w]), wait(8000)]);
+  if (v === visit) buffering(false);
+}
 async function countDown() {
   const v = visit;
-  const ready = preload(game.queue.slice(0, 2));
+  preload(game.queue.slice(0, 2));
   $("moleCount").textContent = "共 " + game.queue.length + " 题";
   label($("moleScore"), "star", 0);
   $("ask").textContent = "准备好";
@@ -754,17 +790,18 @@ async function countDown() {
     await wait(800);
     if (v !== visit) return;
   }
-  // 网慢就再等等第一题的录音,最多 4 秒
-  await Promise.race([ready, wait(4000)]);
+  showCount("");
+  await waitSound(game.queue[0]);
   if (v !== visit) return;
   showCount("开始");
   beep(880, 880, 0.25);
   await wait(500);
   if (v !== visit) return;
   $("count").hidden = true;
-  ask();
+  ask(true);
 }
-function ask() {
+async function ask(ready) {
+  const v = visit;
   const w = game.queue[game.q];
   Object.assign(game, { target: w, clean: true });
   preload(game.queue.slice(game.q, game.q + 3));
@@ -773,7 +810,8 @@ function ask() {
   label($("ask"), hearing() && "soundDark", hearing() ? "再听一次" : book.key === "g1py" ? "找" + w.ph : w.letter ? w.letter.toUpperCase() : w.words.length ? w.ph : w.cn);
   $("ask").classList.toggle("abc", !!w.letter && save.mode === "cn");
   tip("moleTip", save.mode === "py" ? "听一听，哪只地鼠举着它的拼音？" : save.mode === "listen" ? "听到哪个" + nounOf([w]) + "，就打哪只" : book.key === "g1py" ? "哪只地鼠举着" + w.ph + "？" : w.letter ? "哪只地鼠举着它的小写？" : "哪只地鼠举着这个" + book.noun + "？");
-  popUp();
+  if (!ready) await waitSound(w);
+  if (v === visit) popUp();
 }
 function popUp() {
   const cfg = SPEED_CFG[save.speed];
