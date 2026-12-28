@@ -316,6 +316,8 @@ function button(text, on, click) {
 }
 
 function goHome() {
+  // 在首页点选项也会重画,别把手机上滑到的位置弹回顶部
+  const y = now === "home" ? window.scrollY : 0;
   show("home");
   drawPlums();
   drawKids();
@@ -350,6 +352,7 @@ function goHome() {
   const modes = book.key === "g1cn" ? [["listen", "听选字"], ["py", "听选拼音"]] : [["listen", "听声音"]];
   seg("optMode", [...modes, ["cn", nounOf(list) === "字母" ? "大写找小写" : book.ask]], "mode");
   seg("optSpeed", SPEEDS, "speed");
+  window.scrollTo(0, y);
 }
 
 function start(play) {
@@ -421,7 +424,10 @@ function drawWhere(play) {
   const unit = save.units[0] === "weak" ? "常错的" + nounOf(pickedWords()) : n === book.units.length ? "全部" : n === 1 ? book.units[save.units[0]] : "选了 " + n + " 组";
   const text = document.createElement("span");
   const small = document.createElement("small");
-  text.textContent = book.name + " · " + { card: cardOf(pickedWords()), read: "跟读", mole: "打地鼠" }[play];
+  const name = document.createElement("span");
+  name.className = "where-book";
+  name.textContent = book.name + " · ";
+  text.append(name, { card: cardOf(pickedWords()), read: "跟读", mole: "打地鼠" }[play]);
   small.textContent = unit;
   text.append(small);
   const el = document.querySelector("#" + play + " .where");
@@ -538,7 +544,7 @@ async function record() {
   } catch (e) {
     if (v !== visit) return;
     recButton("idle");
-    const why = e && e.name === "NotFoundError" ? "没找到麦克风，插上再试" : e && e.name === "NotAllowedError" ? "麦克风没打开，请在浏览器里点「允许」" : "这个浏览器录不了音，请用 Chrome 或 Edge";
+    const why = e && e.name === "NotFoundError" ? "没找到麦克风，插上再试" : e && e.name === "NotAllowedError" ? "麦克风没打开，请在浏览器里点「允许」" : !window.isSecureContext ? "网址要用 https 开头的才能录音" : "这个浏览器录不了音，换一个浏览器试试";
     return tip("readTip", why, "bad");
   }
   if (v !== visit) return;

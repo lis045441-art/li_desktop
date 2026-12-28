@@ -356,6 +356,81 @@ h2 { margin: 28px 0 12px; font-size: 22px; }
   .row { margin-top: 20px; }
   #donePic { font-size: 190px; }
 }
+/* —— 手机 —— */
+@media (hover: none), (max-width: 700px) {
+  .keys { display: none; }
+  #card .row { margin-bottom: auto; }
+}
+/* 触屏点完会一直停在 hover 上 */
+@media (hover: none) {
+  .play:hover:not(:active), #home .books button:hover { transform: none; }
+}
+@media (max-width: 700px) {
+  /* dvh 会扣掉手机浏览器的地址栏 */
+  #home:not([hidden]), #card:not([hidden]), #read:not([hidden]), #mole:not([hidden]), #done:not([hidden]) { min-height: 100dvh; }
+  .screen { padding-bottom: 14px; }
+
+  #home { padding-top: 8px; }
+  #hero { font-size: 56px; }
+  #home h1 span { width: 42px; font-size: 27px; line-height: 42px; }
+  #home .books .ico { width: 38px; height: 38px; }
+  #home .sub { margin: 3px 0; font-size: 14px; }
+  .panel { padding: 8px 10px; }
+  #units { gap: 8px 6px; }
+  #units .chip { min-height: 44px; padding: 4px 12px; font-size: 16px; }
+  #home .opts { width: 100%; gap: 8px; margin-top: 10px; }
+  .opt { width: 100%; gap: 8px; font-size: 15px; }
+  .opt > span { flex: none; }
+  .seg { flex: 1; gap: 6px; }
+  .seg button { flex: 1; min-height: 44px; padding: 4px; font-size: 15px; }
+  /* 单元再多,玩法按钮也一直贴在屏幕底部 */
+  #home .plays { position: sticky; bottom: 8px; z-index: 1; order: 1; gap: 8px; margin: 12px 0 8px; border-radius: 24px; background: #dff5ea; box-shadow: 0 0 0 8px #dff5ea; }
+  #home .play { padding: 6px 4px 8px; border-width: 4px; border-radius: 24px; box-shadow: 0 5px 0 rgba(67, 48, 42, .12); }
+  #home .play-icon { font-size: 44px; }
+  #home .play b { font-size: 18px; }
+  #home .play span:last-child { display: none; }
+  .plum-tree, .credit { order: 2; }
+
+  .where { min-width: 0; max-width: 100%; }
+  .where > span { min-width: 0; }
+  .where-book { display: none; }
+  .where small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .row { gap: 8px; }
+  .row .btn { flex: 1 1 auto; min-width: 0; padding: 8px 6px; font-size: 17px; white-space: nowrap; }
+  .row .btn .ico { margin-right: 4px; }
+
+  #mole { --hole: clamp(100px, (100dvh - 254px) / 3, 200px); }
+  .hole { height: var(--hole); }
+  .critter { height: calc(var(--hole) - 22px); }
+  .ask { min-width: 0; width: 100%; min-height: 60px; font-size: 26px; }
+  /* 提示留够两行,不然答错时字一多,地鼠会往下跳 */
+  #moleTip { display: grid; place-content: center; min-height: 54px; margin: 6px 0; font-size: 18px; }
+
+  .about { padding: 18px 16px; }
+}
+@media (max-width: 700px) and (max-height: 740px) {
+  .wordcard, [data-words] .wordcard { min-height: 220px; padding: 10px; }
+  [data-book=g1cn] .wordcard .en { width: 150px; height: 150px; font-size: 120px; line-height: 144px; }
+  .wordcard .lines { width: auto; height: 140px; }
+  .wordcard .pic { font-size: 90px; }
+  .row .btn { min-height: 52px; }
+  .tip { margin: 6px 0; font-size: 19px; }
+  /* 洞矮了,牌子也矮一点,别挡住地鼠的脸 */
+  .sign { bottom: 12px; min-height: 46px; padding: 3px 4px; font-size: 26px; line-height: 34px; }
+  .sign.long { font-size: 21px; }
+  .sign.abc, [data-book=g1py] .sign, [data-book=g1cn] .sign { font-size: 33px; line-height: 34px; }
+}
+/* 手机横过来 */
+@media (min-width: 701px) and (max-height: 500px) {
+  .screen { padding-top: 6px; padding-bottom: 6px; }
+  #mole { --hole: max(92px, 50dvh - 92px); }
+  #mole .ask { min-height: 48px; margin-top: 0; font-size: 24px; }
+  #mole .tip { margin: 2px 0; font-size: 17px; }
+  .field { padding: 4px 18px 8px; }
+  .sign { bottom: 12px; min-height: 40px; padding: 1px 4px; font-size: 24px; line-height: 32px; }
+  .sign.abc, [data-book=g1py] .sign, [data-book=g1cn] .sign { font-size: 30px; line-height: 32px; }
+}
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
   .scene *, .scene, #hero, .pal, .gift .ico, .play-icon { animation: none !important; }
