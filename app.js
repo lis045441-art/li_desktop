@@ -223,7 +223,7 @@ function addKid(e) {
 function openKids(first) {
   $("kidTip").textContent = "";
   $("kidsTitle").textContent = first ? "给自己起个昵称吧" : "谁在玩？";
-  $("kidInput").placeholder = first ? "最多 6 个字" : "加一个昵称";
+  $("kidInput").placeholder = first ? "最多 12 个字" : "加一个昵称";
   $("kidAdd").textContent = first ? "开始玩" : "添加";
   $("kidList").hidden = first;
   $("kidGuest").hidden = !first;
