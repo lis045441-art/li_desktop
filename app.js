@@ -242,9 +242,19 @@ function stopSound() {
   if (stopPlay) stopPlay();
   stopPlay = null;
 }
+// 先下好的录音:网上打开时现下现放,第一声要等几秒。双击打开的本地文件 fetch 不了,照旧直接放
+const clips = new Map();
+const loading = new Map();
+function preload(words) {
+  const urls = words.flatMap((w) => [...w.clips, ...(w.ask || [])]);
+  return Promise.all(urls.map((url) => {
+    if (!loading.has(url)) loading.set(url, fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => clips.set(url, URL.createObjectURL(b))).catch(() => loading.delete(url)));
+    return loading.get(url);
+  }));
+}
 function playClip(url) {
   return new Promise((resolve) => {
-    const a = new Audio(url);
+    const a = new Audio(clips.get(url) || url);
     let ended = false;
     const end = (ok) => { if (!ended) { ended = true; resolve(ok); } };
     stopPlay = () => { a.pause(); end(false); };
@@ -713,11 +723,39 @@ function startMole() {
   // 打错过的词先出
   list.sort((a, b) => (save.weak[b.id] || 0) - (save.weak[a.id] || 0));
   Object.assign(game, { queue: shuffle(book.key === "g1py" ? list.slice(0, ROUND) : list), q: 0, right: 0, missed: new Set() });
+  countDown();
+}
+async function countDown() {
+  const v = visit;
+  const ready = preload(game.queue.slice(0, 2));
+  $("moleCount").textContent = "共 " + game.queue.length + " 题";
+  label($("moleScore"), "star", 0);
+  $("ask").textContent = "准备好";
+  $("ask").classList.remove("abc");
+  tip("moleTip", "地鼠马上出来");
+  for (const n of ["3", "2", "1"]) {
+    $("count").textContent = n;
+    $("count").hidden = true;
+    void $("count").offsetWidth; // 重新触发动画
+    $("count").hidden = false;
+    beep(520, 520, 0.15);
+    await wait(800);
+    if (v !== visit) return;
+  }
+  // 网慢就再等等第一题的录音,最多 4 秒
+  await Promise.race([ready, wait(4000)]);
+  if (v !== visit) return;
+  $("count").textContent = "开始！";
+  beep(880, 880, 0.25);
+  await wait(500);
+  if (v !== visit) return;
+  $("count").hidden = true;
   ask();
 }
 function ask() {
   const w = game.queue[game.q];
   Object.assign(game, { target: w, clean: true });
+  preload(game.queue.slice(game.q, game.q + 3));
   $("moleCount").textContent = "第 " + (game.q + 1) + " / " + game.queue.length + " 题";
   label($("moleScore"), "star", game.right);
   label($("ask"), hearing() && "soundDark", hearing() ? "再听一次" : book.key === "g1py" ? "找" + w.ph : w.letter ? w.letter.toUpperCase() : w.words.length ? w.ph : w.cn);
