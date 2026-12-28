@@ -109,11 +109,14 @@ h2 { margin: 28px 0 12px; font-size: 22px; }
   border-radius: 32px; background: #a9db7c; user-select: none; -webkit-user-select: none;
 }
 .field { position: relative; }
+/* 数字和「开始」用同一个紫色圆牌,只是「开始」字小一点 */
 .count {
-  position: absolute; z-index: 1; left: 50%; top: 50%; padding: 0 .25em; color: #fff; font-size: 130px; line-height: 1.2; white-space: nowrap;
-  -webkit-text-stroke: 14px var(--plum); paint-order: stroke fill; pointer-events: none; transform: translate(-50%, -50%); animation: pop .3s ease-out;
+  position: absolute; z-index: 1; inset: 0; margin: auto; display: grid; place-content: center; width: 170px; height: 170px;
+  border: 8px solid #fff; border-radius: 50%; background: var(--plum); box-shadow: 0 7px 0 rgba(67, 48, 42, .18);
+  color: #fff; font-size: 96px; font-weight: 700; line-height: 1; pointer-events: none; animation: pop .3s ease-out;
 }
-@keyframes pop { from { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } }
+.count.go { font-size: 58px; }
+@keyframes pop { from { transform: scale(1.4); opacity: 0; } }
 .hole { position: relative; height: 196px; overflow: hidden; }
 .hole::before, .hole::after { content: ""; position: absolute; left: 5%; right: 5%; bottom: 6px; height: 46px; border-radius: 50%; background: #6b4531; }
 /* 洞口前沿的草,盖住地鼠的下半身 */
@@ -228,6 +231,7 @@ h2 { margin: 28px 0 12px; font-size: 22px; }
 .kid-form input { flex: 1; min-width: 0; padding: 0 18px; border: 2px solid var(--line); border-radius: 30px; background: #fff; color: var(--ink); font: inherit; font-size: 18px; }
 .kid-form .btn { min-width: 100px; }
 .kid-tip { min-height: 1.4em; margin: 6px 0 0; color: var(--coral-dark); font-size: 16px; text-align: center; }
+.kid-guest { display: block; width: 100%; margin: 4px 0 14px; }
 .kids .sub { margin: 0; text-align: center; font-size: 15px; }
 
 /* 署名固定在左下角,不占首页的高度 */
@@ -410,7 +414,6 @@ h2 { margin: 28px 0 12px; font-size: 22px; }
   .hole { height: var(--hole); }
   .critter { height: calc(var(--hole) - 22px); }
   .ask { min-width: 0; width: 100%; min-height: 60px; font-size: 26px; }
-  .count { font-size: 100px; }
   /* 提示留够两行,不然答错时字一多,地鼠会往下跳 */
   #moleTip { display: grid; place-content: center; min-height: 54px; margin: 6px 0; font-size: 18px; }
 

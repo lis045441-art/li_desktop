@@ -88,12 +88,12 @@ function readStore(key) {
 function writeStore(key, v) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
 }
-// 每个昵称一套进度,键名前面加编号;没选昵称的是「访客」,用不带编号的老键名
+// 每个昵称一套进度,键名前面加编号;没选昵称的是「游客」,用不带编号的老键名
 const KIDS_KEY = "kids";
 const kids = Object.assign({ now: 0, next: 1, list: [] }, readStore(KIDS_KEY));
 if (!kids.list.some((k) => k.id === kids.now)) kids.now = 0;
 const keyOf = (key, id = kids.now) => (id ? "kid" + id + ":" : "") + key;
-const kidName = () => (kids.list.find((k) => k.id === kids.now) || { name: "访客" }).name;
+const kidName = () => (kids.list.find((k) => k.id === kids.now) || { name: "游客" }).name;
 
 function openBook(key) {
   book = BOOKS.find((b) => b.key === key) || BOOKS[0];
@@ -179,7 +179,7 @@ function switchKid(id) {
 }
 function drawKids() {
   $("kidNow").textContent = kidName();
-  $("kidList").replaceChildren(...[{ id: 0, name: "访客" }, ...kids.list].map((k) => {
+  $("kidList").replaceChildren(...[{ id: 0, name: "游客" }, ...kids.list].map((k) => {
     const row = document.createElement("div");
     const pick = button("", k.id === kids.now, () => { switchKid(k.id); $("kids").close(); });
     const name = document.createElement("b");
@@ -210,8 +210,8 @@ function removeKid(k) {
 function addKid(e) {
   e.preventDefault();
   const name = $("kidInput").value.trim();
-  const same = name === "访客" || kids.list.some((k) => k.name === name);
-  $("kidTip").textContent = same ? "这个昵称有了，换一个吧" : "";
+  const same = name === "游客" || kids.list.some((k) => k.name === name);
+  $("kidTip").textContent = !name ? "先写个昵称" : same ? "这个昵称有了，换一个吧" : "";
   if (!name || same) return;
   const id = kids.next++;
   kids.list.push({ id, name });
@@ -219,10 +219,18 @@ function addKid(e) {
   switchKid(id);
   $("kids").close();
 }
-function openKids() {
+// first:还没有昵称的人打开网页时问一次,只有「起昵称」和「用游客玩」两条路
+function openKids(first) {
   $("kidTip").textContent = "";
+  $("kidsTitle").textContent = first ? "给自己起个昵称吧" : "谁在玩？";
+  $("kidInput").placeholder = first ? "最多 6 个字" : "加一个昵称";
+  $("kidAdd").textContent = first ? "开始玩" : "添加";
+  $("kidList").hidden = first;
+  $("kidGuest").hidden = !first;
   drawKids();
   $("kids").showModal();
+  // 手机上别一打开就弹键盘
+  if (matchMedia("(hover: none)").matches) document.activeElement.blur();
 }
 
 function shuffle(arr) {
@@ -725,6 +733,13 @@ function startMole() {
   Object.assign(game, { queue: shuffle(book.key === "g1py" ? list.slice(0, ROUND) : list), q: 0, right: 0, missed: new Set() });
   countDown();
 }
+function showCount(text) {
+  $("count").textContent = text;
+  $("count").classList.toggle("go", text === "开始");
+  $("count").hidden = true;
+  void $("count").offsetWidth; // 重新触发动画
+  $("count").hidden = false;
+}
 async function countDown() {
   const v = visit;
   const ready = preload(game.queue.slice(0, 2));
@@ -734,10 +749,7 @@ async function countDown() {
   $("ask").classList.remove("abc");
   tip("moleTip", "地鼠马上出来");
   for (const n of ["3", "2", "1"]) {
-    $("count").textContent = n;
-    $("count").hidden = true;
-    void $("count").offsetWidth; // 重新触发动画
-    $("count").hidden = false;
+    showCount(n);
     beep(520, 520, 0.15);
     await wait(800);
     if (v !== visit) return;
@@ -745,7 +757,7 @@ async function countDown() {
   // 网慢就再等等第一题的录音,最多 4 秒
   await Promise.race([ready, wait(4000)]);
   if (v !== visit) return;
-  $("count").textContent = "开始！";
+  showCount("开始");
   beep(880, 880, 0.25);
   await wait(500);
   if (v !== visit) return;
@@ -873,7 +885,8 @@ function nextQ() {
 // —— 按钮和键盘 ——
 $("aboutOpen").onclick = () => $("about").showModal();
 $("treeOpen").onclick = () => $("plums").showModal();
-$("kidOpen").onclick = openKids;
+$("kidOpen").onclick = () => openKids(false);
+$("kidGuest").onclick = () => $("kids").close();
 $("kidForm").onsubmit = addKid;
 ["about", "plums", "kids"].forEach((id) => ($(id).onclick = (e) => { if (e.target === $(id)) $(id).close(); })); // 点窗口外面也关掉
 
@@ -926,5 +939,5 @@ document.addEventListener("keydown", (e) => {
 
 openBook(readStore(keyOf(BOOK_KEY)));
 goHome();
-// 有两个以上孩子时先问是谁,免得记到别人的树上
-if (kids.list.length > 1) openKids();
+// 只有一个昵称、上次也是用它玩的,就直接进;其他情况先问是谁,免得记到别人的树上
+if (kids.list.length !== 1 || !kids.now) openKids(!kids.list.length);
