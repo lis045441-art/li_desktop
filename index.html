@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- 听读打地鼠 © 2026 小李老师。可以免费给孩子练习用;请勿售卖,请勿去掉署名后转发。 -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="小李老师">
+<title>听读打地鼠</title>
+<link rel="icon" href="plum.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 首页:选单元、选玩法 -->
+<main id="home" class="screen">
+  <div class="top">
+    <button id="hero" aria-label="小李子"><i data-icon="plum"></i></button>
+    <h1 aria-label="听读打地鼠"><span>听</span><span>读</span><span>打</span><span>地</span><span>鼠</span></h1>
+    <span id="bubble" class="bubble">今天玩哪个？</span>
+  </div>
+  <div id="books" class="chips books"></div>
+
+  <section class="panel">
+    <p id="bookSub" class="sub"></p>
+    <div id="units" class="chips"></div>
+    <p id="picked" class="sub" aria-live="polite"></p>
+  </section>
+
+  <div class="plays">
+    <button class="play play-card" data-go="card"><span class="play-icon" data-icon="playCard"></span><b id="cardName"></b><span>听一听，翻一翻</span></button>
+    <button class="play play-read" data-go="read"><span class="play-icon" data-icon="playRead"></span><b>跟读</b><span>录下来，比一比</span></button>
+    <button class="play play-mole" data-go="mole"><span class="play-icon" data-icon="playMole"></span><b>打地鼠</b><span>找对了再敲</span></button>
+  </div>
+
+  <div class="opts panel">
+    <div class="opt"><span>打地鼠题目</span><div id="optMode" class="seg"></div></div>
+    <div class="opt"><span>地鼠速度</span><div id="optSpeed" class="seg"></div></div>
+  </div>
+  <button id="kidOpen" class="kid-chip"><i data-icon="plum"></i><b id="kidNow"></b><span>换人</span></button>
+  <button id="treeOpen" class="plum-tree"></button>
+  <button id="aboutOpen" class="credit">© 2026 小李老师出品 · 作者声明</button>
+</main>
+
+<!-- 单词卡片 / 字卡 -->
+<main id="card" class="screen" hidden>
+  <header class="bar"><button class="back">‹ 返回</button><span id="cardCount"></span><span class="where"></span></header>
+  <div class="stage">
+    <button class="pal" data-icon="palCard" tabindex="-1" aria-hidden="true"></button>
+  <button id="flip" class="wordcard">
+    <span id="cardPic" class="pic"></span>
+    <span id="cardEn" class="en"></span>
+    <span id="cardPh" class="ph"></span>
+    <span id="cardCn" class="cn"></span>
+  </button>
+  </div>
+  <div id="cardWords" class="words"></div>
+  <div class="row">
+    <button id="cardAgain" class="btn">还不熟</button>
+    <button id="cardPlay" class="btn btn-sound"><i data-icon="soundDark"></i>听一听</button>
+    <button id="cardKnow" class="btn btn-ok">记住了</button>
+  </div>
+  <p class="sub">键盘：空格听，回车翻面，← 还不熟，→ 记住了</p>
+</main>
+
+<!-- 跟读 -->
+<main id="read" class="screen" hidden>
+  <header class="bar"><button class="back">‹ 返回</button><span id="readCount"></span><span class="where"></span></header>
+  <div class="stage">
+    <button class="pal" data-icon="playRead" tabindex="-1" aria-hidden="true"></button>
+  <div class="wordcard still">
+    <span id="readPic" class="pic"></span>
+    <span id="readEn" class="en"></span>
+    <span id="readPh" class="ph"></span>
+    <span id="readCn" class="cn"></span>
+  </div>
+  </div>
+  <div id="readWords" class="words"></div>
+  <div class="meter"><i id="level"></i></div>
+  <p id="readTip" class="tip" aria-live="polite"></p>
+  <div class="row">
+    <button id="readPlay" class="btn btn-sound"><i data-icon="soundDark"></i>听原音</button>
+    <button id="readRec" class="btn btn-rec"></button>
+    <button id="readCmp" class="btn btn-ok" disabled><i data-icon="compare"></i>比一比</button>
+  </div>
+  <div class="row">
+    <button id="readPrev" class="btn">上一个</button>
+    <button id="readNext" class="btn">下一个</button>
+  </div>
+</main>
+
+<!-- 打地鼠 -->
+<main id="mole" class="screen" hidden>
+  <header class="bar"><button class="back">‹ 返回</button><span class="tally"><span id="moleCount"></span><span id="moleScore"></span></span><span class="where"></span></header>
+  <button id="ask" class="ask"></button>
+  <p id="moleTip" class="tip" aria-live="polite"></p>
+  <div id="field" class="field"></div>
+</main>
+
+<!-- 结束页(三种玩法共用) -->
+<main id="done" class="screen" hidden>
+  <div id="donePic" class="pic"></div>
+  <h1 id="doneTitle"></h1>
+  <p id="doneGift" class="gift" aria-live="polite"></p>
+  <p id="doneText" class="sub"></p>
+  <div id="doneList" class="review"></div>
+  <div class="row">
+    <button id="doneHome" class="btn">回首页</button>
+    <button id="doneAgain" class="btn btn-ok">再来一次</button>
+  </div>
+</main>
+
+<dialog id="kids" class="about kids" aria-labelledby="kidsTitle">
+  <h2 id="kidsTitle">谁在玩？</h2>
+  <div id="kidList" class="kid-list"></div>
+  <form id="kidForm" class="kid-form">
+    <input id="kidInput" maxlength="6" autocomplete="off" placeholder="加一个昵称，最多 6 个字" aria-label="昵称">
+    <button class="btn btn-rec">添加</button>
+  </form>
+  <p id="kidTip" class="kid-tip" aria-live="polite"></p>
+  <p class="sub">写昵称就好，不要写真名。只存在这台电脑里。</p>
+</dialog>
+
+<dialog id="plums" class="about plums" aria-labelledby="plumsTitle">
+  <h2 id="plumsTitle">我的小李子</h2>
+  <div id="plumTree"></div>
+  <p id="plumText" class="plum-text"></p>
+  <div id="plumBaskets" class="baskets"></div>
+  <dl>
+    <dt>卡片</dt><dd>全部记住，得 1 个</dd>
+    <dt>跟读</dt><dd>录音读过一半（最多 10 个），得 1 个</dd>
+    <dt>打地鼠</dt><dd>六成一次打中，得 1 个；全部一次打中，得 2 个</dd>
+  </dl>
+  <p class="sub">同一关每天只算一次，换个单元接着攒。每 10 个装一篮。</p>
+  <form method="dialog"><button class="btn btn-ok" autofocus>知道了</button></form>
+</dialog>
+
+<dialog id="about" class="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle"><i data-icon="plum"></i>作者声明</h2>
+  <dl>
+    <dt>作者</dt><dd>「听读打地鼠」由小李老师个人制作，小李子、打卡熊熊的形象也属于小李老师。</dd>
+    <dt>使用</dt><dd>可以免费给孩子练习用。请不要拿去售卖，也不要去掉署名后转发。</dd>
+    <dt>内容</dt><dd>单元和字词参照统编版一年级上册、广州教科版三年级上册整理，例词有一部分是自己配的。教材版权归原作者和出版社，本工具和出版社没有关系。</dd>
+    <dt>读音</dt><dd>读音由电脑合成，不是课本原声，个别音可能不准，请以老师和课本为准。</dd>
+    <dt>隐私</dt><dd>不用登录，不收集个人信息。跟读录音只用来当场比一比，不保存也不上传；昵称、练习进度和小李子只存在这台电脑的浏览器里。</dd>
+    <dt>联系</dt><dd>听到读错的音，或者用着有问题，可以发邮件到 <a href="mailto:878174620@qq.com">878174620@qq.com</a>。</dd>
+  </dl>
+  <form method="dialog"><button class="btn btn-ok" autofocus>知道了</button></form>
+</dialog>
+
+<script src="words.js"></script>
+<script src="hanzi.js"></script>
+<script src="pinyin.js"></script>
+<script src="icons.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
