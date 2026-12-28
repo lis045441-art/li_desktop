@@ -143,6 +143,11 @@ const ICONS = (() => {
     doneBest: confetti + small(10, 20, 0.8, at(plumBody()) + joy) + small(26, -2, 0.48, crown),
     doneGood: confetti + small(4, 12, 0.8, plum()) + star(76, 74, 0.62),
     // 单词和汉字
+    kite: s("M50 70q-16 6 -4 13t-8 12", N, 4) + p("M50 8L80 38L50 72L20 38Z", B) + p("M50 8L80 38H50Z", Y) + p("M20 38H50V72Z", K) + face(50, 38, 11, 0.85),
+    orange: c(50, 57, 35, O) + s("M50 24v-9", "#7A5444", 5) + p("M52 18q8 -13 24 -8q-6 13 -24 8Z", G) + face(50, 55, 14, 1.1),
+    van: r(6, 26, 62, 46, 8, B) + p("M66 38h13l14 18v16H66Z", BD) + p("M73 44h5l8 11H73Z", W) + face(36, 44, 12, 0.95) + c(27, 74, 10, I) + c(74, 74, 10, I) + c(27, 74, 4, GR) + c(74, 74, 4, GR),
+    box: r(16, 38, 68, 48, 5, "#D9A066") + p("M16 38L28 22H72L84 38Z", N) + r(43, 22, 14, 28, 2, C) + face(50, 62, 14, 1),
+    zoo: r(12, 30, 12, 58, 4, N) + r(76, 30, 12, 58, 4, N) + s("M18 32Q50 2 82 32", N, 10) + small(24, 36, 0.52, tiger) + s("M8 90H92", G, 7),
     ruler, pencil, write, chocolate: choc, coffee, sofa, hamburger: burger, cookie, salad, letter: letters, colour: palette, crown, knife, door, factory,
     hello: wave, yes: check, ok: small(0, 4, 0.9, plum(P, L, s("M28 57q5 -7 10 0", I, 3) + el(68, 55, 5, 6, I) + c(70, 53, 2, W) + blush(50, 55, 16.5, 1.15) + mouth(50, 63, 1.150))) + small(62, 58, 0.38, check),
     good: thumb, cool: plum(P, L, r(24, 46, 23, 16, 7, I) + r(53, 46, 23, 16, 7, I) + s("M20 49h60", I, 4) + s("M30 51l5 6M59 51l5 6", W, 2.500) + blush(50, 58, 18, 1.050) + mouth(50, 69, 1.150)),

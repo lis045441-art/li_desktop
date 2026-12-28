@@ -22,6 +22,11 @@ const SOUND_ALIKE = [["to", "too", "two"], ["for", "four"], ["right", "write"], 
 // 拼音长得像、容易混的,打地鼠时优先放一起
 const PINYIN_ALIKE = ["b d p q", "m n", "f t", "h n", "n l", "f h", "u ü", "z zh", "c ch", "s sh", "zi zhi", "ci chi", "si shi", "r ri", "j i l", "ai ei ie", "ui iu", "ao ou", "ie üe", "an ang", "en eng", "in ing", "un ün", "ong eng", "y yi i", "w wu u", "yu ü", "ye ie", "yue üe", "yin ying in", "yun yuan ün"].map((g) => g.split(" "));
 
+// 字母长得像或读音像的,打地鼠时优先放一起
+const LETTER_ALIKE = ["bdpq", "mnh", "ijl", "uvw", "gjq", "ceo", "ft", "sxz", "aejk", "vy", "r"];
+// 合成音里这几个字母名只差开头一点点,孩子听不出来,听音题不同时出现
+const LETTER_SOUND = ["bcdegptv", "mn"];
+
 // —— 几本书转成同一种格式,后面的玩法不用管是字、词还是拼音 ——
 // id 存进度用;show 牌子和卡片上的字;ph 音标 / 拼音;cn 意思 / 组词;tell 打中后说的话;clips 依次放的录音;words 有组词 / 例词的才有
 const BOOKS = [
@@ -39,7 +44,7 @@ const BOOKS = [
     ),
   },
   {
-    key: "g1cn", pic: "bookCn", name: "一年级语文", sub: "统编版 · 一年级上册 · 100 个会写字", card: "字卡", noun: "字", hint: "点卡片看拼音", ask: "看拼音",
+    key: "g1cn", pic: "bookCn", name: "一年级语文", sub: "统编版 · 一年级上册 · 100 个会写字", card: "字卡", noun: "字", hint: "点卡片看拼音", ask: "看拼音选字",
     units: HANZI_UNITS.map((u) => u.name),
     words: HANZI_UNITS.flatMap((u, i) =>
       u.chars.map((x) => ({
@@ -52,18 +57,27 @@ const BOOKS = [
   },
   {
     key: "g3en", pic: "bookEn", name: "三年级英语", sub: "广州教科版 · 三年级上册", card: "单词卡片", noun: "词", hint: "点卡片看中文", ask: "看中文",
-    units: UNITS.map((u) => u.name),
+    // 字母放在最后一个编号,免得孩子存着的单元号错位;按钮排在最前面
+    units: UNITS.map((u) => u.name).concat("26 个字母"), first: UNITS.length,
     words: UNITS.flatMap((u, i) =>
       u.words.map((w) => {
         const show = w.en.replace(/ \(.*\)/, "");
         return { id: w.audio, unit: i, show, en: w.en, ph: w.ph, cn: w.cn, pic: picOf(show), words: [], tell: " 是「" + w.cn + "」", clips: ["audio/g3/" + w.audio + ".wav"] };
       })
-    ),
+    ).concat(LETTERS.map((x) => {
+      const show = x.c.toUpperCase() + x.c;
+      const url = "audio/abc/" + x.c + ".wav";
+      const word = "audio/" + x.audio + ".wav";
+      return {
+        id: "abc-" + x.c, letter: x.c, unit: UNITS.length, show, en: show, ph: x.ph, cn: x.cn, pic: x.pic, words: [{ w: x.word, py: x.cn, url: word }],
+        tell: "，例词 " + x.word + "（" + x.cn + "）", clips: [url, url], ask: [url, url, word], // 单念字母太短,听音题带上例词才分得清
+      };
+    })),
   },
 ];
 const SPEEDS = [["slow", "慢"], ["mid", "中"], ["fast", "快"]];
-const SPEED_CFG = { slow: { moles: 3, stay: 6000 }, mid: { moles: 4, stay: 4200 }, fast: { moles: 5, stay: 2800 } };
-const ROUND = 12;
+const SPEED_CFG = { slow: { moles: 3, stay: 8000 }, mid: { moles: 4, stay: 5500 }, fast: { moles: 5, stay: 3500 } };
+const ROUND = 12; // 拼音打地鼠一局最多几题;语文、英语是选中的全部考一遍
 
 // —— 本机存储:每本书各存一份勾的单元、学会的、打错的 ——
 const BOOK_KEY = "lastBook";
@@ -86,10 +100,12 @@ function openBook(key) {
   WORDS = book.words;
   save = Object.assign({ units: [0], mode: "listen", speed: "slow", known: {}, weak: {} }, readStore(keyOf(book.key)));
   document.body.dataset.book = book.key;
-  document.body.dataset.grade = book.key.slice(0, 2);
   writeStore(keyOf(BOOK_KEY), book.key);
 }
 const store = () => writeStore(keyOf(book.key), save);
+// 一组里全是字母就叫「字母」,混着就都说
+const nounOf = (list) => (!list.length || list.every((w) => !w.letter) ? book.noun : list.every((w) => w.letter) ? "字母" : "词和字母");
+const cardOf = (list) => (nounOf(list) === "字母" ? "字母卡片" : book.card);
 const isWeak = (w) => save.weak[w.id] > 0;
 function markWrong(w) {
   save.weak[w.id] = Math.min(3, (save.weak[w.id] || 0) + 1);
@@ -108,23 +124,27 @@ const PLUM_KEY = "plums";
 const plums = {};
 const loadPlums = () => Object.assign(plums, { total: 0, day: "", got: {} }, readStore(keyOf(PLUM_KEY)));
 loadPlums();
+const DAY_MAX = 10; // 刚好一篮
+const dayKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+const gotToday = () => (plums.day === dayKey() ? Object.values(plums.got).reduce((a, b) => a + b, 0) : 0);
 function award(play, earn, hint) {
-  const d = new Date();
-  const day = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  const day = dayKey();
   if (plums.day !== day) Object.assign(plums, { day, got: {} });
   const key = [book.key, play, [...save.units].sort((x, y) => x - y).join("_")].join("|");
   const had = plums.got[key] || 0;
-  const add = Math.max(0, earn - had);
+  const add = Math.max(0, Math.min(earn - had, DAY_MAX - gotToday()));
   if (add) {
-    plums.got[key] = earn;
+    plums.got[key] = had + add;
     plums.total += add;
     writeStore(keyOf(PLUM_KEY), plums);
   }
   $("doneGift").className = add ? "gift got" : "gift";
   $("doneGift").innerHTML = icon("plum").repeat(add);
   const full = add && Math.floor(plums.total / 10) > Math.floor((plums.total - add) / 10);
+  const dayFull = gotToday() >= DAY_MAX;
   $("doneGift").append(
-    add ? "奖励 " + add + " 个小李子，一共 " + plums.total + " 个" + (full ? "，又满一篮啦！" : "")
+    dayFull && !add ? "今天的 " + DAY_MAX + " 个小李子攒满了，明天再来攒吧"
+      : add ? "奖励 " + add + " 个小李子，一共 " + plums.total + " 个" + (full ? "，又满一篮啦" : "") + (dayFull ? "。今天攒满了，明天再来！" : full ? "！" : "")
       : !earn && !had ? hint
       : play === "mole" && had === 1 ? "今天这一关得过 1 个了，全部一次打中再得 1 个"
       : "今天这一关的小李子得过了，换一关再攒吧"
@@ -146,6 +166,7 @@ function drawPlums() {
   $("plumTree").innerHTML = svg;
   $("plumBaskets").innerHTML = baskets > 12 ? icon("basket") + "× " + baskets : icon("basket").repeat(baskets);
   $("plumText").textContent = plums.total ? "一共 " + plums.total + " 个" + (baskets ? "，装满了 " + baskets + " 篮" : "") : "树上还没有小李子，去玩一关吧！";
+  $("plumToday").textContent = "今天得了 " + gotToday() + " / " + DAY_MAX + " 个";
 }
 
 // —— 谁在玩 ——
@@ -243,6 +264,7 @@ async function playAll(urls) {
 }
 const playUrl = (url) => playAll([url]);
 const say = (w) => playAll(w.clips);
+const sayAsk = (w) => playAll(w.ask || w.clips);
 
 let ac = null;
 function audioCtx() {
@@ -305,27 +327,28 @@ function goHome() {
     return el;
   }));
   $("bookSub").textContent = book.sub;
-  $("cardName").textContent = book.card;
   const all = save.units.length === book.units.length;
   const pick = (units) => { save.units = units; store(); goHome(); };
 
   const chips = [button("全部", all, () => pick(all ? [0] : book.units.map((u, i) => i)))];
   book.units.forEach((name, i) => {
     const on = save.units.includes(i);
-    chips.push(button(name, on, () => {
+    chips[i === book.first ? "unshift" : "push"](button(name, on, () => {
       const rest = save.units.filter((x) => x !== "weak" && x !== i);
       pick(on ? (rest.length ? rest : [i]) : rest.concat(i));
     }));
   });
-  if (weakCount) chips.push(button("常错的" + book.noun + " " + weakCount, save.units[0] === "weak", () => pick(["weak"])));
+  if (weakCount) chips.push(button("常错的" + nounOf(WORDS.filter(isWeak)) + " " + weakCount, save.units[0] === "weak", () => pick(["weak"])));
   chips.forEach((c) => (c.className = "chip"));
   $("units").replaceChildren(...chips);
 
   const list = pickedWords();
-  $("picked").textContent = "选了 " + list.length + " 个" + book.noun + "，已经记住 " + list.filter((w) => save.known[w.id]).length + " 个";
+  $("cardName").textContent = cardOf(list);
+  $("picked").textContent = "选了 " + list.length + " 个" + nounOf(list) + "，已经记住 " + list.filter((w) => save.known[w.id]).length + " 个";
 
   const seg = (id, items, name) => $(id).replaceChildren(...items.map(([k, t]) => button(t, save[name] === k, () => { save[name] = k; store(); goHome(); })));
-  seg("optMode", [["listen", "听声音"], ["cn", book.ask]], "mode");
+  const modes = book.key === "g1cn" ? [["listen", "听选字"], ["py", "听选拼音"]] : [["listen", "听声音"]];
+  seg("optMode", [...modes, ["cn", nounOf(list) === "字母" ? "大写找小写" : book.ask]], "mode");
   seg("optSpeed", SPEEDS, "speed");
 }
 
@@ -350,7 +373,8 @@ function fourLines(text) {
 }
 function setWord(prefix, w) {
   label($(prefix + "Pic"), w.words.length ? "" : w.pic);
-  if (book.key === "g1py") $(prefix + "En").innerHTML = fourLines(w.show);
+  document.body.toggleAttribute("data-words", w.words.length > 0);
+  if (book.key === "g1py" || w.letter) $(prefix + "En").innerHTML = fourLines(w.show);
   else $(prefix + "En").textContent = w.en;
   $(prefix + "En").classList.toggle("long", w.en.length > 10);
   $(prefix + "Ph").textContent = w.ph;
@@ -394,10 +418,10 @@ const card = { queue: [], total: 0, open: false, again: new Set() };
 // 右上角写清楚现在是哪本书、哪个玩法、哪个单元
 function drawWhere(play) {
   const n = save.units.length;
-  const unit = save.units[0] === "weak" ? "常错的" + book.noun : n === book.units.length ? "全部" : n === 1 ? book.units[save.units[0]] : "选了 " + n + " 组";
+  const unit = save.units[0] === "weak" ? "常错的" + nounOf(pickedWords()) : n === book.units.length ? "全部" : n === 1 ? book.units[save.units[0]] : "选了 " + n + " 组";
   const text = document.createElement("span");
   const small = document.createElement("small");
-  text.textContent = book.name + " · " + { card: book.card, read: "跟读", mole: "打地鼠" }[play];
+  text.textContent = book.name + " · " + { card: cardOf(pickedWords()), read: "跟读", mole: "打地鼠" }[play];
   small.textContent = unit;
   text.append(small);
   const el = document.querySelector("#" + play + " .where");
@@ -426,7 +450,7 @@ function drawCn() {
   const w = card.queue[0];
   const hanzi = w.words.length > 0;
   if (hanzi) $("cardPh").textContent = "";
-  label($("cardCn"), card.open && hanzi && w.pic, card.open ? (hanzi ? w.ph : w.cn) : book.hint);
+  label($("cardCn"), card.open && hanzi && w.pic, card.open ? (hanzi ? w.ph : w.cn) : w.letter ? "点卡片看例词" : book.hint);
   $("cardCn").classList.toggle("hint", !card.open);
   drawWords("cardWords", w);
   $("cardWords").style.visibility = card.open ? "visible" : "hidden";
@@ -451,7 +475,7 @@ function nextCard(know) {
     return drawCard();
   }
   const again = [...card.again];
-  finish("doneCard", card.total + " 个" + book.noun + "都记住了", again.length ? "这几个多练了几遍，再听一听：" : "一遍全过！", again, 1);
+  finish("doneCard", card.total + " 个" + nounOf(pickedWords()) + "都记住了", again.length ? "这几个多练了几遍，再听一听：" : "一遍全过！", again, 1);
 }
 
 // —— 跟读:听原音 → 录音 → 原音和自己的连着放。录音只在内存里,换词就丢 ——
@@ -600,7 +624,7 @@ function moveRead(d) {
   if (read.i + d >= read.list.length) {
     // 只点「下一个」不开口不算过关
     const need = Math.min(10, Math.ceil(read.list.length / 2));
-    return finish("doneRead", "读完 " + read.list.length + " 个" + book.noun, "读得不顺的，点一下再听听：", read.list, read.said.size >= need ? 1 : 0, "录音跟读 " + need + " 个就能得小李子，这次录了 " + read.said.size + " 个");
+    return finish("doneRead", "读完 " + read.list.length + " 个" + nounOf(read.list), "读得不顺的，点一下再听听：", read.list, read.said.size >= need ? 1 : 0, "录音跟读 " + need + " 个就能得小李子，这次录了 " + read.said.size + " 个");
   }
   read.i += d;
   drawRead();
@@ -620,7 +644,7 @@ const MOLE_SVG = `<svg viewBox="0 0 190 172" aria-hidden="true" stroke-linecap="
   <path d="M85 79q5 8 10 0q5 8 10 0" fill="none" stroke="#33244F" stroke-width="3.500"/>
 </svg>`;
 const HOLES = 6;
-const game = { queue: [], q: 0, right: 0, missed: new Set(), timer: 0, target: null, lock: true, tries: 0, clean: true };
+const game = { queue: [], q: 0, right: 0, missed: new Set(), timer: 0, target: null, lock: true, clean: true };
 
 for (let i = 0; i < HOLES; i++) {
   const h = document.createElement("div");
@@ -637,20 +661,41 @@ for (let i = 0; i < HOLES; i++) {
 }
 const critters = [...document.querySelectorAll(".critter")];
 
+const hearing = () => save.mode !== "cn";
+const tellOf = (w) => (save.mode === "py" ? w.ph + "，" + w.words[0].w + "的" + w.show : w.show + w.tell);
+const toneless = (py) => py.normalize("NFD").replace(/[\u0300\u0301\u0304\u030c]/g, "").normalize("NFC");
+// 平翘舌、n/l、前后鼻音不分时听着一样的,算同一个
+const roughPy = (py) => toneless(py).replace(/^([zcs])h/, "$1").replace(/^l/, "n").replace(/ng$/, "n");
 const meanings = (w) => w.cn.split(/[，；]/);
 // 两个会不会让孩子分不清该打哪个,分不清的不同时出现
 function clash(a, b) {
+  if (!a.letter !== !b.letter) return true; // 字母只跟字母比,不然听到 B 分不清是 B 还是 be
   if (a.show.toLowerCase() === b.show.toLowerCase()) return true;
   // 拼音:分类题里同一类的都算对;听音题里 y、i、yi 这种读音一样的分不开
   if (book.key === "g1py") return save.mode === "cn" ? a.ph === b.ph : a.sound === b.sound;
+  // 听选拼音:同音同调的,还有组词里别的字的拼音(念「大山」时不能有 dà);只差声调的留着,正好练声调
+  if (save.mode === "py") {
+    const inWord = (x, y) => toneless(x.ph) !== toneless(y.ph) && toneless(x.words[0].py).split(" ").includes(toneless(y.ph));
+    return a.ph === b.ph || inWord(a, b) || inWord(b, a);
+  }
   // 汉字:同音同调的;还有录音里组词带到的字(念「山,大山」时不能有「大」)
   if (book.key === "g1cn") return a.ph === b.ph || a.words[0].w.includes(b.show) || b.words[0].w.includes(a.show);
+  if (a.letter && save.mode === "listen") return LETTER_SOUND.some((g) => g.includes(a.letter) && g.includes(b.letter));
   if (save.mode === "listen") return SOUND_ALIKE.some((g) => g.includes(a.show) && g.includes(b.show));
+  if (a.letter) return false;
   return meanings(a).some((x) => meanings(b).some((y) => x.includes(y) || y.includes(x)));
 }
 // 长得像的字 / 拼音,最多先放 2 个
 function lookAlikes(w) {
+  if (w.letter) {
+    const like = LETTER_ALIKE.filter((g) => g.includes(w.letter)).join("");
+    return shuffle(WORDS.filter((x) => x.letter && !clash(x, w) && like.includes(x.letter))).slice(0, 2);
+  }
   if (book.key === "g3en") return [];
+  if (save.mode === "py") {
+    const near = shuffle(WORDS.filter((x) => roughPy(x.ph) === roughPy(w.ph) && !clash(x, w)));
+    return near.filter((x, i) => near.findIndex((y) => y.ph === x.ph) === i).slice(0, 2);
+  }
   const chars = (book.key === "g1py" ? PINYIN_ALIKE : HANZI_ALIKE).filter((g) => g.includes(w.show)).flatMap((g) => [...g]);
   return shuffle(WORDS.filter((x) => chars.includes(x.show) && !clash(x, w))).slice(0, 2);
 }
@@ -661,16 +706,17 @@ function startMole() {
   const list = shuffle(pickedWords());
   // 打错过的词先出
   list.sort((a, b) => (save.weak[b.id] || 0) - (save.weak[a.id] || 0));
-  Object.assign(game, { queue: shuffle(list.slice(0, ROUND)), q: 0, right: 0, missed: new Set() });
+  Object.assign(game, { queue: shuffle(book.key === "g1py" ? list.slice(0, ROUND) : list), q: 0, right: 0, missed: new Set() });
   ask();
 }
 function ask() {
   const w = game.queue[game.q];
-  Object.assign(game, { target: w, tries: 0, clean: true });
+  Object.assign(game, { target: w, clean: true });
   $("moleCount").textContent = "第 " + (game.q + 1) + " / " + game.queue.length + " 题";
   label($("moleScore"), "star", game.right);
-  label($("ask"), save.mode === "listen" && "soundDark", save.mode === "listen" ? "再听一次" : book.key === "g1py" ? "找" + w.ph : w.words.length ? w.ph : w.cn);
-  tip("moleTip", save.mode === "listen" ? "听到哪个" + book.noun + "，就打哪只" : book.key === "g1py" ? "哪只地鼠举着" + w.ph + "？" : "哪只地鼠举着这个" + book.noun + "？");
+  label($("ask"), hearing() && "soundDark", hearing() ? "再听一次" : book.key === "g1py" ? "找" + w.ph : w.letter ? w.letter.toUpperCase() : w.words.length ? w.ph : w.cn);
+  $("ask").classList.toggle("abc", !!w.letter && save.mode === "cn");
+  tip("moleTip", save.mode === "py" ? "听一听，哪只地鼠举着它的拼音？" : save.mode === "listen" ? "听到哪个" + nounOf([w]) + "，就打哪只" : book.key === "g1py" ? "哪只地鼠举着" + w.ph + "？" : w.letter ? "哪只地鼠举着它的小写？" : "哪只地鼠举着这个" + book.noun + "？");
   popUp();
 }
 function popUp() {
@@ -679,34 +725,42 @@ function popUp() {
   // 干扰项:先放长得像的字,再从选中的单元里挑,不够再用全书的
   const others = [];
   lookAlikes(w).concat(shuffle(pickedWords()), shuffle(WORDS)).forEach((x) => {
-    if (others.length < cfg.moles - 1 && !clash(x, w) && !others.includes(x)) others.push(x);
+    if (others.length < cfg.moles - 1 && !others.includes(x) && !clash(x, w) && !(save.mode === "py" && others.some((o) => o.ph === x.ph))) others.push(x);
   });
   const spots = shuffle(critters);
   [w, ...others].forEach((x, i) => {
     const c = spots[i];
     const sign = c.querySelector(".sign");
     c.word = x;
-    sign.textContent = x.show;
+    sign.textContent = save.mode === "py" ? x.ph : x.letter && save.mode === "cn" ? x.letter : x.show;
+    sign.classList.toggle("abc", !!x.letter || save.mode === "py");
     sign.classList.toggle("long", x.show.length > 7);
     c.className = "critter up";
   });
   game.lock = false;
-  if (save.mode === "listen") say(w);
-  game.timer = setTimeout(timeUp, cfg.stay);
+  if (hearing()) sayAsk(w);
+  game.timer = setTimeout(timeUp, stayOf(w));
 }
 function allDown() {
   game.lock = true;
   clearTimeout(game.timer);
   critters.forEach((c) => { c.className = "critter"; c.word = null; });
 }
+// 时间到就亮出答案、换下一题。不能同一题换一批地鼠再出:孩子会以为是新题,照新题打就判错
 async function timeUp() {
-  const v = visit;
   if (document.hidden) return (game.timer = setTimeout(timeUp, 1000));
+  const v = visit;
+  const w = game.target;
+  game.lock = true;
+  miss();
+  critters.forEach((c) => { if (c.word === w) c.classList.add("right"); else c.className = "critter"; });
+  tip("moleTip", "时间到，答案：" + (w.letter && save.mode === "cn" ? w.letter : tellOf(w)));
+  await sayAsk(w);
+  await wait(1000);
+  if (v !== visit) return;
   allDown();
-  if (++game.tries >= 3) return reveal();
-  tip("moleTip", "地鼠跑掉了，再来！");
-  await wait(600);
-  if (v === visit) popUp();
+  await wait(300);
+  if (v === visit) nextQ();
 }
 function miss() {
   if (!game.clean) return;
@@ -714,15 +768,8 @@ function miss() {
   game.missed.add(game.target);
   markWrong(game.target);
 }
-async function reveal() {
-  const v = visit;
-  const w = game.target;
-  miss();
-  tip("moleTip", "答案：" + w.show + w.tell, "bad");
-  await say(w);
-  await wait(1500);
-  if (v === visit) nextQ();
-}
+// 带例词的题要多听一会儿
+const stayOf = (w) => SPEED_CFG[save.speed].stay + (w.ask && hearing() ? 1200 : 0);
 async function hit(c, x, y) {
   if (game.lock || !c.word) return;
   const v = visit;
@@ -740,14 +787,15 @@ async function hit(c, x, y) {
     miss();
     c.word = null;
     c.classList.add("wrong");
-    tip("moleTip", w.show + w.tell + "。再找找", "bad");
+    const t = game.target;
+    tip("moleTip", w.letter && save.mode === "cn" ? "这只是 " + w.letter + "，要找的是 " + t.letter.toUpperCase() + " 的小写" : "这只是 " + tellOf(w) + "。再找找", "bad");
     setTimeout(() => { if (v === visit && !c.word) c.className = "critter"; }, 700);
     // 给孩子重新找的时间
     clearTimeout(game.timer);
-    game.timer = setTimeout(timeUp, SPEED_CFG[save.speed].stay + 700);
+    game.timer = setTimeout(timeUp, stayOf(game.target) + 700);
     const target = game.target;
     await wait(800);
-    if (v === visit && !game.lock && game.target === target && save.mode === "listen") say(target);
+    if (v === visit && !game.lock && game.target === target && hearing()) sayAsk(target);
     return;
   }
 
@@ -760,7 +808,7 @@ async function hit(c, x, y) {
     markRight(w);
   }
   label($("moleScore"), "star", game.right);
-  tip("moleTip", "打中了！" + w.show + w.tell, "good");
+  tip("moleTip", (game.clean ? "打中了！" : "找到了！") + tellOf(w), "good");
   await wait(250);
   if (v !== visit) return;
   await playAll(w.clips.slice(-1)); // 汉字只念组词,换题快一点
@@ -819,7 +867,7 @@ $("readRec").onclick = record;
 $("readCmp").onclick = () => !read.rec && !read.busy && compare();
 $("readPrev").onclick = () => moveRead(-1);
 $("readNext").onclick = () => moveRead(1);
-$("ask").onclick = () => save.mode === "listen" && !game.lock && say(game.target);
+$("ask").onclick = () => hearing() && !game.lock && sayAsk(game.target);
 $("doneHome").onclick = goHome;
 $("doneAgain").onclick = () => (pickedWords().length ? start(lastPlay) : goHome());
 document.addEventListener("keydown", (e) => {
