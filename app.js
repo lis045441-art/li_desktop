@@ -87,6 +87,40 @@ function readStore(key) {
 }
 function writeStore(key, v) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
+  backup((s) => s.put(v, key));
+}
+// 微信里 localStorage 可能丢,IndexedDB 里另存一份;打开时发现昵称没了就从这里找回来
+const MINE = /^(kid\d+:)?(plums|lastBook|g1py|g1cn|g3en)$|^kids$/; // 同一个网址下可能还有别的网页,只管自己的
+const db = new Promise((resolve) => {
+  try {
+    const r = indexedDB.open("li_desktop", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => resolve(null);
+  } catch (e) { resolve(null); }
+});
+const backup = (fn) => db.then((d) => d && fn(d.transaction("kv", "readwrite").objectStore("kv"))).catch(() => {});
+const readBackup = () => db.then((d) => d && new Promise((resolve) => {
+  const all = new Map();
+  const r = d.transaction("kv").objectStore("kv").openCursor();
+  r.onsuccess = () => {
+    const c = r.result;
+    if (!c) return resolve(all);
+    all.set(c.key, c.value);
+    c.continue();
+  };
+  r.onerror = () => resolve(null);
+})).catch(() => null);
+async function restore() {
+  if (readStore(KIDS_KEY)) {
+    Object.keys(localStorage).filter((k) => MINE.test(k)).forEach((k) => { const v = readStore(k); backup((s) => s.put(v, k)); });
+    return;
+  }
+  const all = await Promise.race([readBackup(), wait(1500)]);
+  if (!all || !all.has(KIDS_KEY)) return;
+  all.forEach((v, k) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} });
+  Object.assign(kids, all.get(KIDS_KEY));
+  loadPlums();
 }
 // 每个昵称一套进度,键名前面加编号;没选昵称的是「游客」,用不带编号的老键名
 const KIDS_KEY = "kids";
@@ -201,7 +235,10 @@ function drawKids() {
 }
 function removeKid(k) {
   if (!confirm("删除「" + k.name + "」？小李子和练习进度会一起删掉，找不回来。")) return;
-  [PLUM_KEY, BOOK_KEY, ...BOOKS.map((b) => b.key)].forEach((key) => localStorage.removeItem(keyOf(key, k.id)));
+  [PLUM_KEY, BOOK_KEY, ...BOOKS.map((b) => b.key)].forEach((key) => {
+    localStorage.removeItem(keyOf(key, k.id));
+    backup((s) => s.delete(keyOf(key, k.id)));
+  });
   kids.list = kids.list.filter((x) => x.id !== k.id);
   if (kids.now === k.id) switchKid(0);
   else writeStore(KIDS_KEY, kids);
@@ -281,9 +318,19 @@ function noSound() {
   note("声音没出来，再点一下试试", "bad");
   bufferTimer = setTimeout(() => buffering(false), 3000);
 }
+// 全程只用这一个播放器:iPhone 要手指点过才准出声,而且是按播放器算的。每条录音新建一个的话,孩子一会儿没点,后面就全没声了
+const player = new Audio();
+const BLANK = "data:audio/wav;base64,UklGRkwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSgAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+// 要在点击里直接调用:放一小段空白,后面倒数完、超时后就都能出声
+function unlockPlayer() {
+  stopSound();
+  player.onplaying = player.onended = player.onerror = null;
+  player.src = BLANK;
+  player.play().catch(() => {});
+}
 function playClip(url) {
   return new Promise((resolve) => {
-    const a = new Audio(clips.get(url) || url);
+    const a = player;
     let ended = false;
     const end = (ok) => { if (!ended) { ended = true; buffering(false); resolve(ok); } };
     const fail = () => { if (!ended) { end(false); noSound(); } };
@@ -292,6 +339,7 @@ function playClip(url) {
     stopPlay = () => { a.pause(); end(false); };
     a.onended = () => end(true);
     a.onerror = fail;
+    a.src = clips.get(url) || url;
     a.play().catch(fail);
   });
 }
@@ -401,6 +449,7 @@ function goHome() {
 function start(play) {
   lastPlay = play;
   audioCtx();
+  unlockPlayer();
   drawWhere(play);
   ({ card: startCard, read: startRead, mole: startMole })[play]();
 }
@@ -975,7 +1024,9 @@ document.addEventListener("keydown", (e) => {
   act();
 });
 
-openBook(readStore(keyOf(BOOK_KEY)));
-goHome();
-// 只有一个昵称、上次也是用它玩的,就直接进;其他情况先问是谁,免得记到别人的树上
-if (kids.list.length !== 1 || !kids.now) openKids(!kids.list.length);
+restore().then(() => {
+  openBook(readStore(keyOf(BOOK_KEY)));
+  goHome();
+  // 只有一个昵称、上次也是用它玩的,就直接进;其他情况先问是谁,免得记到别人的树上
+  if (kids.list.length !== 1 || !kids.now) openKids(!kids.list.length);
+});
