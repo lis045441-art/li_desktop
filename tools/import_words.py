@@ -11,6 +11,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "code/mp3/examples/vocab/build/tfcard/apps/vocab/data"
 
+# 数据目录里这几条念错了,audio/g3/ 里的已重新合成,不能盖回去:
+# i 念成「capital I」(改用 eye),our 念成 are(改用 hour),be 多念了两个 or(改用「be, am, is, are」)
+FIXED = {"i", "our", "be_am_is_are"}
+
 units = []
 for line in open(DATA / "books/jk-primary-g3-s1.tsv", encoding="utf-8"):
     p = line.rstrip("\n").split("\t")
@@ -18,7 +22,9 @@ for line in open(DATA / "books/jk-primary-g3-s1.tsv", encoding="utf-8"):
         units.append({"name": p[1], "words": []})
         continue
     slug = p[4]
-    shutil.copyfile(DATA / "audio" / slug[0] / f"{slug}.wav", ROOT / "audio/g3" / f"{slug}.wav")
+    dst = ROOT / "audio/g3" / f"{slug}.wav"
+    if slug not in FIXED or not dst.exists():
+        shutil.copyfile(DATA / "audio" / slug[0] / f"{slug}.wav", dst)
     units[-1]["words"].append({"en": p[0], "ph": p[1], "cn": p[2], "audio": slug})
 
 rows = ",\n".join(json.dumps(u, ensure_ascii=False) for u in units)
