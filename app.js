@@ -90,7 +90,7 @@ function writeStore(key, v) {
   backup((s) => s.put(v, key));
 }
 // 微信里 localStorage 可能丢,IndexedDB 里另存一份;打开时发现昵称没了就从这里找回来
-const MINE = /^(kid\d+:)?(plums|lastBook|g1py|g1cn|g3en)$|^kids$/; // 同一个网址下可能还有别的网页,只管自己的
+const MINE = /^(kid\d+:)?(plums|lastBook|g1py|g1cn|g3en)$|^(kids|visited)$/; // 同一个网址下可能还有别的网页,只管自己的
 const db = new Promise((resolve) => {
   try {
     const r = indexedDB.open("li_desktop", 1);
@@ -1024,7 +1024,26 @@ document.addEventListener("keydown", (e) => {
   act();
 });
 
+// 访问人数:只在正式网址上记,每台设备只算一次;连不上就不显示,不影响玩
+const SITE = "https://lis045441-art.github.io/li_desktop/";
+async function countVisit() {
+  if (!location.href.startsWith(SITE)) return;
+  try {
+    const r = await fetch("https://events.vercount.one/api/v2/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      referrerPolicy: "no-referrer",
+      body: JSON.stringify({ url: SITE, isNewUv: !readStore("visited") }),
+    });
+    const n = r.ok && (await r.json()).data.site_uv;
+    if (!(n > 0)) return;
+    writeStore("visited", 1);
+    $("visits").textContent = " · " + n + " 人来过";
+  } catch (e) {}
+}
+
 restore().then(() => {
+  countVisit();
   openBook(readStore(keyOf(BOOK_KEY)));
   goHome();
   // 只有一个昵称、上次也是用它玩的,就直接进;其他情况先问是谁,免得记到别人的树上
